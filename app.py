@@ -350,12 +350,12 @@ try:
 
         fig, axes = plt.subplots(1, 2, figsize=(10, 4))
         
-        sns.barplot(data=lasso_top, x="Coefficient", y="Feature", hue="Feature", palette="Blues_r", dodge=False, legend=False, ax=axes[0])
+        sns.barplot(data=lasso_top, x="Coefficient", y="Feature", hue="Feature", palette="Blues_r", dodge=False, legend=False, errorbar=None, ax=axes[0])
         axes[0].set_title("The 'Simple' AI Strategy", fontweight="bold")
         axes[0].set_xlabel("Impact on Win Prediction")
         axes[0].set_ylabel("")
 
-        sns.barplot(data=xgb_top, x="Importance", y="Feature", hue="Feature", palette="Greens_r", dodge=False, legend=False, ax=axes[1])
+        sns.barplot(data=xgb_top, x="Importance", y="Feature", hue="Feature", palette="Greens_r", dodge=False, legend=False, errorbar=None, ax=axes[1])
         axes[1].set_title("The 'Complex' AI Strategy", fontweight="bold")
         axes[1].set_xlabel("Attention Given to Stat")
         axes[1].set_ylabel("")
