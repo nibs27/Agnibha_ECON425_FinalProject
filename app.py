@@ -411,17 +411,17 @@ try:
         open_delta = pinnacle_open_log_loss - best_value if not np.isnan(pinnacle_open_log_loss) else np.nan
 
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Simple AI Model", f"{simple_log_loss:.4f}", delta=f"{simple_delta:+.4f} vs best", delta_color="inverse")
-        c2.metric("Complex AI Model", f"{complex_log_loss:.4f}", delta=f"{complex_delta:+.4f} vs best", delta_color="inverse")
+        c1.metric("Simple AI Model", f"{simple_log_loss:.4f}", delta="the best" if simple_log_loss == best_value else f"{simple_delta:+.4f} vs best", delta_color="normal" if simple_log_loss == best_value else "inverse")
+        c2.metric("Complex AI Model", f"{complex_log_loss:.4f}", delta="the best" if complex_log_loss == best_value else f"{complex_delta:+.4f} vs best", delta_color="normal" if complex_log_loss == best_value else "inverse")
         if np.isnan(pinnacle_log_loss):
             c3.metric("Pinnacle Closing", "N/A")
         else:
-            c3.metric("Pinnacle Closing", f"{pinnacle_log_loss:.4f}", delta=f"{close_delta:+.4f} vs best", delta_color="inverse")
+            c3.metric("Pinnacle Closing", f"{pinnacle_log_loss:.4f}", delta="the best" if pinnacle_log_loss == best_value else f"{close_delta:+.4f} vs best", delta_color="normal" if pinnacle_log_loss == best_value else "inverse")
         if np.isnan(pinnacle_open_log_loss):
             c4.metric("Pinnacle Opening", "N/A")
             st.caption("Pinnacle opening/closing odds were not fully available for all rows, so missing benchmarks are omitted.")
         else:
-            c4.metric("Pinnacle Opening", f"{pinnacle_open_log_loss:.4f}", delta=f"{open_delta:+.4f} vs best", delta_color="inverse")
+            c4.metric("Pinnacle Opening", f"{pinnacle_open_log_loss:.4f}", delta="the best" if pinnacle_open_log_loss == best_value else f"{open_delta:+.4f} vs best", delta_color="normal" if pinnacle_open_log_loss == best_value else "inverse")
 
         st.caption(f"Current winner on holdout data: {best_name} ({best_value:.4f} log loss)")
         
