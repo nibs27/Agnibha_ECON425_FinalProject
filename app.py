@@ -21,6 +21,7 @@ st.set_page_config(page_title="ECON 425: EPL Market Efficiency", layout="wide")
 DATA_PATH = Path("engineered_premier_league_data.csv")
 ARTIFACT_PATH = Path("app_model_bundle.joblib")
 ARTIFACT_VERSION = 2
+REQUIRED_ODDS_COLS = ["PSCH", "PSCD", "PSCA", "PSH", "PSD", "PSA"]
 
 
 def infer_pinnacle_home_probability(df):
@@ -134,18 +135,17 @@ def train_model_bundle():
     df = pd.read_csv(DATA_PATH)
     features = [col for col in df.columns if "Rolling" in col]
     required_cols = {"HomeTeam", "AwayTeam", "Target_HomeWin"}
-    required_odds_cols = ["PSCH", "PSCD", "PSCA", "PSH", "PSD", "PSA"]
 
     if not features:
         raise ValueError("No rolling features were found in engineered_premier_league_data.csv")
     if not required_cols.issubset(df.columns):
         missing = sorted(required_cols - set(df.columns))
         raise ValueError(f"Missing required columns: {missing}")
-    if not set(required_odds_cols).issubset(df.columns):
-        missing_odds = sorted(set(required_odds_cols) - set(df.columns))
+    if not set(REQUIRED_ODDS_COLS).issubset(df.columns):
+        missing_odds = sorted(set(REQUIRED_ODDS_COLS) - set(df.columns))
         raise ValueError(f"Missing required odds columns: {missing_odds}")
     
-    df = df.dropna(subset=required_odds_cols + features).reset_index(drop=True)
+    df = df.dropna(subset=REQUIRED_ODDS_COLS + features).reset_index(drop=True)
 
     train_idx = int(len(df) * 0.7)
     val_idx = int(len(df) * 0.8)
@@ -240,19 +240,26 @@ def train_model_bundle():
     }
 
 
+@st.cache_resource(max_entries=1, show_spinner=False)
+def read_current_bundle(artifact_mtime, data_mtime):
+    """Return the saved bundle, or None if it was trained on other data. Rereads only when a file changes."""
+    bundle = joblib.load(ARTIFACT_PATH)
+    if bundle.get("artifact_version") != ARTIFACT_VERSION:
+        return None
+    # Compare the data, not file times: a git checkout sets those arbitrarily and forced a retrain on deploy.
+    data = pd.read_csv(DATA_PATH).dropna(subset=REQUIRED_ODDS_COLS + bundle["all_features"]).reset_index(drop=True)
+    return bundle if data.equals(bundle["df"]) else None
+
+
 def load_or_train_model_bundle(force_retrain=False):
     """Load persisted model bundle from disk, retraining only when needed."""
-    artifact_is_usable = False
     if ARTIFACT_PATH.exists() and not force_retrain:
         try:
-            cached = joblib.load(ARTIFACT_PATH)
-            cached_version_ok = cached.get("artifact_version") == ARTIFACT_VERSION
-            source_unchanged = ARTIFACT_PATH.stat().st_mtime >= DATA_PATH.stat().st_mtime
-            artifact_is_usable = cached_version_ok and source_unchanged
-            if artifact_is_usable:
+            cached = read_current_bundle(ARTIFACT_PATH.stat().st_mtime, DATA_PATH.stat().st_mtime)
+            if cached is not None:
                 return cached, "loaded"
         except Exception:
-            artifact_is_usable = False
+            pass  # unreadable bundle: retrain below
 
     bundle = train_model_bundle()
     joblib.dump(bundle, ARTIFACT_PATH)
@@ -435,7 +442,8 @@ try:
         st.pyplot(fig2)
         plt.close(fig2)
 
-    with tab2:
+    @st.fragment  # its controls redraw only this tab, not every chart on the page
+    def reality_check():
         st.write("### AI Prediction vs. Reality")
         st.write("Even the best AI makes mistakes. These charts show classification outcomes and whether predicted probabilities are well calibrated.")
         show_complex_comparison = st.toggle("Compare Simple vs Complex Models", value=False)
@@ -576,6 +584,9 @@ try:
             )
         else:
             st.info(f"**Takeaway:** The calibration curve shows whether your probabilities are trustworthy. Lower Brier score is better; current Simple AI Brier score is {simple_brier:.4f}.")
+
+    with tab2:
+        reality_check()
 
 except Exception as e:
     st.error(f"Something went wrong: {e}")
